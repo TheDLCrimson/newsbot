@@ -15,7 +15,7 @@ Every date the reader sees is Vietnam time.
 
 Two models look at each article, and they are asked different questions on purpose.
 
-A text model (DeepSeek, with a free model as backup) reads a batch of articles and returns a category, a country, an importance rating, a one-line summary, and a **story key** naming the underlying event.
+A text model (DeepSeek, with a free model and then a cheap one as backups) reads a batch of articles and returns a category, a country, an importance rating, a one-line summary, and a **story key** naming the underlying event.
 Articles sharing a key are one story, whether they come from VnExpress or the BBC, in Vietnamese or English.
 A second pass asks the model to propose merges between story keys and has a decision model verify each one, because a single pass merged things like a UN summit preview into a speech given at it.
 

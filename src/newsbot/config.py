@@ -76,11 +76,15 @@ class Settings(BaseSettings):
 
     openrouter_api_key: SecretStr | None = None
     # Tried in order. DeepSeek won the 2026-09-22 comparison on grouping and accuracy at
-    # about $0.25/month; the free model covers DeepSeek outages. Qwen free was dropped:
-    # rate-limited most of the time and returned empty output when it did answer.
+    # about $0.25/month. Qwen free was dropped: rate-limited most of the time and returned
+    # empty output when it did answer. On 2026-12-07 the free Nemotron 3 lost its last
+    # full-precision host; in the 2026-12-08 comparison both replacements tagged 25/25, but
+    # call a Vietnamese article on a global topic VN more often than DeepSeek (free 3, Lightning
+    # 6 of 25). The paid Lightning, with three hosts, is there for when the free tier goes too.
     text_models: list[str] = [
         "deepseek/deepseek-v4-flash",
-        "nvidia/nemotron-3-super-120b-a12b:free",
+        "nvidia/nemotron-3.5-super-vl:free",
+        "nvidia/nemotron-3.5-lightning",
     ]
     # Pinned version: a new Jev release would shift the scores our thresholds are tuned on.
     scoring_model: str = "typesafe/jev-1.13"
