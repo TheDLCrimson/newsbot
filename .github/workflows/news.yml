@@ -1,0 +1,103 @@
+name: news
+
+# Cron is UTC. Vietnam is UTC+7, so 23:50 UTC is 06:50 in Hanoi.
+#
+# Both times deliberately avoid the top of the hour. GitHub queues scheduled runs behind
+# everyone else's, and the queue is worst on the hour, where a run is not just late but
+# dropped: the :05 and :00 crons this started with never fired once.
+#
+# Even so, the hourly cron fires only 5 to 8 times a day and the 23:50 one hours late, so
+# the briefing does not hang off either: every run posts it once it is due (06:50 Hanoi).
+on:
+  schedule:
+    - cron: "37 * * * *" # hourly: fetch, enrich, post #breaking, and the briefing once due
+    - cron: "50 23 * * *" # one more chance to post the briefing right when it falls due
+  workflow_dispatch:
+    inputs:
+      briefing:
+        description: Post today's briefing now, even before it is due
+        type: boolean
+        default: false
+
+# One SQLite file is the whole state, so two runs must never overlap. Queue rather than
+# cancel: a cancelled run could post a message and lose the row that records it, and the
+# rerun would then post it twice.
+concurrency:
+  group: news
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  news:
+    runs-on: ubuntu-latest
+    # Generous because a cold start has a backlog to chew through. Steady state is a
+    # few minutes; ENRICH_LIMIT is what actually bounds the work.
+    timeout-minutes: 45
+    env:
+      NEWS_OPENROUTER_API_KEY: ${{ secrets.NEWS_OPENROUTER_API_KEY }}
+      NEWS_DISCORD_BOT_TOKEN: ${{ secrets.NEWS_DISCORD_BOT_TOKEN }}
+      # Channel ids are not secret, but keeping them here means the workflow needs no edit
+      # to point at a different server.
+      NEWS_DISCORD_BRIEFING_CHANNEL: ${{ vars.NEWS_DISCORD_BRIEFING_CHANNEL }}
+      NEWS_DISCORD_BREAKING_CHANNEL: ${{ vars.NEWS_DISCORD_BREAKING_CHANNEL }}
+      # Optional: unset, every member's reactions shape the briefing instead of yours.
+      NEWS_DISCORD_READER_ID: ${{ vars.NEWS_DISCORD_READER_ID }}
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - run: uv sync --frozen
+
+      # The database lives on an orphan `data` branch, one file, one commit.
+      - name: Restore the database
+        run: |
+          mkdir -p data
+          if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
+            git fetch --depth=1 origin data
+            git show FETCH_HEAD:news.db > data/news.db
+            echo "restored $(du -h data/news.db | cut -f1) from the data branch"
+          else
+            echo "no data branch yet; starting from an empty database"
+          fi
+
+      - name: Fetch, enrich and post #breaking
+        run: uv run news run
+
+      # Every run, even if the step above failed: a transient feed or model outage must not
+      # cost the day its briefing. Before 06:50 Hanoi, and once today's is out, it is a no-op.
+      # `!inputs.briefing` first because `cond && '' || x` always yields x.
+      - name: Post the daily briefing
+        if: ${{ !cancelled() }}
+        run: uv run news briefing ${{ !inputs.briefing && '--if-due' || '' }}
+
+      # always(), not !cancelled(): a run killed by the job timeout has usually already
+      # posted something, and losing its database is what makes the next run repeat it.
+      - name: Save the database
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          test -f data/news.db || { echo "nothing to save"; exit 0; }
+          work=$(mktemp -d)
+          cp data/news.db "$work/news.db"
+          cd "$work"
+          # A fresh single-commit history every time, force-pushed, so the branch never
+          # accumulates an unreachable multi-megabyte blob per hour.
+          git init -q -b data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add news.db
+          git commit -q -m "news.db at $(date -u +%FT%TZ)"
+          git push -q --force \
+            "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}" data
+          echo "saved $(du -h news.db | cut -f1) to the data branch"
+
+      - name: Feed health
+        if: ${{ !cancelled() }}
+        run: uv run news status

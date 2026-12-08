@@ -1,0 +1,230 @@
+# News sources. Every feed here was verified to return fresh items on 2026-09-22.
+#
+# Fields:
+#   id           stable key stored in the database; never rename an existing one
+#   region       vn | intl       - where the outlet reports from
+#   topic        general | world | finance | tech | games
+#   lang         vi | en
+#   outlet       publisher behind the feed; feeds of one newsroom count once for coverage
+#                (default: the source id)
+#   timezone     IANA zone applied to dates that carry no offset
+#                (default: Asia/Ho_Chi_Minh for vn, UTC for intl)
+#   editor_pick  true when the feed itself is curated by editors or votes
+#   max_items    newest N entries read per fetch (default 50)
+
+sources:
+  # --- Vietnam: general / hot ---
+  - id: vnexpress-noibat
+    name: VnExpress - Nổi bật
+    url: https://vnexpress.net/rss/tin-noi-bat.rss
+    region: vn
+    topic: general
+    lang: vi
+    outlet: vnexpress
+    editor_pick: true
+  - id: vnexpress-moinhat
+    name: VnExpress - Mới nhất
+    url: https://vnexpress.net/rss/tin-moi-nhat.rss
+    region: vn
+    topic: general
+    lang: vi
+    outlet: vnexpress
+  - id: tuoitre-home
+    name: Tuổi Trẻ
+    url: https://tuoitre.vn/home.rss
+    region: vn
+    topic: general
+    lang: vi
+  - id: thanhnien-home
+    name: Thanh Niên
+    url: https://thanhnien.vn/rss/home.rss
+    region: vn
+    topic: general
+    lang: vi
+  - id: dantri-home
+    name: Dân Trí
+    url: https://dantri.com.vn/rss/home.rss
+    region: vn
+    topic: general
+    lang: vi
+  - id: vnexpress-intl
+    name: VnExpress International
+    url: https://e.vnexpress.net/rss/news.rss
+    region: vn
+    topic: general
+    lang: en
+    outlet: vnexpress
+
+  # --- Vietnam: finance ---
+  - id: vnexpress-kinhdoanh
+    name: VnExpress - Kinh doanh
+    url: https://vnexpress.net/rss/kinh-doanh.rss
+    region: vn
+    topic: finance
+    lang: vi
+    outlet: vnexpress
+  - id: cafef-chungkhoan
+    name: CafeF - Chứng khoán
+    url: https://cafef.vn/thi-truong-chung-khoan.rss
+    region: vn
+    topic: finance
+    lang: vi
+  - id: vietstock-chungkhoan
+    name: Vietstock - Chứng khoán
+    url: https://vietstock.vn/144/chung-khoan.rss
+    region: vn
+    topic: finance
+    lang: vi
+  - id: vneconomy-chungkhoan
+    name: VnEconomy - Chứng khoán
+    url: https://vneconomy.vn/chung-khoan.rss
+    region: vn
+    topic: finance
+    lang: vi
+
+  # --- Vietnam: tech / games ---
+  - id: vnexpress-khcn
+    name: VnExpress - Khoa học công nghệ
+    url: https://vnexpress.net/rss/khoa-hoc-cong-nghe.rss
+    region: vn
+    topic: tech
+    lang: vi
+    outlet: vnexpress
+  - id: genk
+    name: Genk
+    url: https://genk.vn/rss/home.rss
+    region: vn
+    topic: tech
+    lang: vi
+  # Disabled: the feed lists forum threads by latest activity, so years-old threads come
+  # back dated today (a 2024 CES hands-on led the 2026-09-23 briefing).
+  - id: tinhte
+    name: Tinhte
+    url: https://tinhte.vn/rss
+    region: vn
+    topic: tech
+    lang: vi
+    enabled: false
+  - id: gamek
+    name: GameK
+    url: https://gamek.vn/home.rss
+    region: vn
+    topic: games
+    lang: vi
+
+  # --- International: world ---
+  - id: bbc-world
+    name: BBC World
+    url: https://feeds.bbci.co.uk/news/world/rss.xml
+    region: intl
+    topic: world
+    lang: en
+    outlet: bbc
+  - id: bbc-asia
+    name: BBC Asia
+    url: https://feeds.bbci.co.uk/news/world/asia/rss.xml
+    region: intl
+    topic: world
+    lang: en
+    outlet: bbc
+  - id: aljazeera
+    name: Al Jazeera
+    url: https://www.aljazeera.com/xml/rss/all.xml
+    region: intl
+    topic: world
+    lang: en
+  - id: nikkei-asia
+    name: Nikkei Asia
+    url: https://asia.nikkei.com/rss/feed/nar
+    region: intl
+    topic: world
+    lang: en
+
+  # --- International: finance ---
+  - id: cnbc-top
+    name: CNBC
+    url: https://www.cnbc.com/id/100003114/device/rss/rss.html
+    region: intl
+    topic: finance
+    lang: en
+  - id: marketwatch-top
+    name: MarketWatch
+    url: https://feeds.content.dowjones.io/public/rss/mw_topstories
+    region: intl
+    topic: finance
+    lang: en
+  # Disabled: the feed has answered 404 since 2026-10-06, as has every other general Yahoo
+  # Finance feed. Only per-ticker feeds remain, and those are mostly stock-picking listicles.
+  - id: yahoo-finance
+    name: Yahoo Finance
+    url: https://finance.yahoo.com/news/rssindex
+    region: intl
+    topic: finance
+    lang: en
+    enabled: false
+  - id: bbc-business
+    name: BBC Business
+    url: https://feeds.bbci.co.uk/news/business/rss.xml
+    region: intl
+    topic: finance
+    lang: en
+    outlet: bbc
+  - id: coindesk
+    name: CoinDesk
+    url: https://www.coindesk.com/arc/outboundfeeds/rss
+    region: intl
+    topic: finance
+    lang: en
+
+  # --- International: tech ---
+  - id: theverge
+    name: The Verge
+    url: https://www.theverge.com/rss/index.xml
+    region: intl
+    topic: tech
+    lang: en
+  - id: techcrunch
+    name: TechCrunch
+    url: https://techcrunch.com/feed/
+    region: intl
+    topic: tech
+    lang: en
+  - id: arstechnica
+    name: Ars Technica
+    url: https://feeds.arstechnica.com/arstechnica/index
+    region: intl
+    topic: tech
+    lang: en
+  - id: hackernews-300
+    name: Hacker News (300+ points)
+    url: https://hnrss.org/frontpage?points=300
+    region: intl
+    topic: tech
+    lang: en
+    editor_pick: true
+
+  # --- International: games ---
+  - id: ign
+    name: IGN
+    url: https://feeds.feedburner.com/ign/all
+    region: intl
+    topic: games
+    lang: en
+  - id: pcgamer
+    name: PC Gamer
+    url: https://www.pcgamer.com/rss/
+    region: intl
+    topic: games
+    lang: en
+  - id: eurogamer
+    name: Eurogamer
+    url: https://www.eurogamer.net/feed
+    region: intl
+    topic: games
+    lang: en
+  - id: gamesindustry
+    name: GamesIndustry.biz
+    url: https://www.gamesindustry.biz/feed
+    region: intl
+    topic: games
+    lang: en
