@@ -43,6 +43,12 @@ class OpenRouterError(Exception):
     pass
 
 
+# Unlike a blocked vendor or a floating alias, this can change hour to hour, so callers
+# treat it like any failed call instead of letting it end the run.
+class ModelUnavailableError(ModelNotAllowedError, OpenRouterError):
+    pass
+
+
 @dataclass(frozen=True, slots=True)
 class Usage:
     model: str
@@ -69,12 +75,12 @@ class OpenRouter:
 
         response = await self._http.get(f"{BASE_URL}/v1/models/{model}/endpoints")
         if response.status_code == 404:
-            raise ModelNotAllowedError(f"{model}: not found on OpenRouter")
+            raise ModelUnavailableError(f"{model}: not found on OpenRouter")
         response.raise_for_status()
         endpoints = response.json()["data"]["endpoints"]
         affordable = [e for e in endpoints if _within_cap(e["pricing"]) and _full_precision(e)]
         if not affordable:
-            raise ModelNotAllowedError(
+            raise ModelUnavailableError(
                 f"{model}: no provider at or below ${MAX_PRICE_PER_M}/M tokens "
                 f"serving it at {', '.join(ALLOWED_QUANTIZATIONS)}"
             )

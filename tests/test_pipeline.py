@@ -4,7 +4,7 @@ from typing import Any
 
 import httpx
 from conftest import NOW
-from fakes import FakeOpenRouter, chat_response
+from fakes import CHEAP_ENDPOINT, FakeOpenRouter, chat_response
 from test_scoring import JEV_ANSWER
 
 from newsbot import pipeline
@@ -101,6 +101,50 @@ async def test_failures_are_counted_and_retried_next_run(store: Store) -> None:
         ),
     )
     assert (report.tagged, report.scored) == (2, 2)
+
+
+FP4_ONLY = [{**CHEAP_ENDPOINT, "quantization": "fp4"}]
+
+
+async def test_a_backup_model_the_guard_refuses_only_fails_its_articles(store: Store) -> None:
+    # Production, 2026-12-07: DeepSeek tagged 24 of 25 and the free backup had no
+    # full-precision provider left, so the refusal crashed the run and lost all 24 tags.
+    add_articles(store, 3)
+
+    def on_post(path: str, body: dict[str, Any]) -> httpx.Response:
+        if path.endswith("/decisions"):
+            return httpx.Response(200, json=JEV_ANSWER)
+        response = tag_everything(body)
+        answer = json.loads(response.json()["choices"][0]["message"]["content"])
+        return chat_response({"articles": answer["articles"][:-1]})
+
+    fake = FakeOpenRouter(
+        on_post,
+        endpoints={
+            "text/m": [CHEAP_ENDPOINT],
+            "backup/m": FP4_ONLY,
+            "typesafe/jev-1.13": [CHEAP_ENDPOINT],
+        },
+    )
+    http, client = fake.client()
+    async with http:
+        report = await enrich(store, client, ["text/m", "backup/m"], "typesafe/jev-1.13", {}, NOW)
+
+    assert (report.tagged, report.tag_failed, report.scored) == (2, 1, 3)
+    assert len(store.untagged(NOW - timedelta(days=1), 3, 100)) == 1
+
+
+async def test_a_scoring_model_the_guard_refuses_fails_its_articles(store: Store) -> None:
+    add_articles(store, 2)
+    fake = FakeOpenRouter(
+        lambda path, body: tag_everything(body),
+        endpoints={"text/m": [CHEAP_ENDPOINT], "typesafe/jev-1.13": FP4_ONLY},
+    )
+    http, client = fake.client()
+    async with http:
+        report = await enrich(store, client, ["text/m"], "typesafe/jev-1.13", {}, NOW)
+
+    assert (report.tagged, report.scored, report.score_failed) == (2, 0, 2)
 
 
 async def test_enrichment_is_capped_per_run(store: Store, monkeypatch) -> None:
