@@ -8,6 +8,7 @@ from test_hot import SOURCES, stored
 from newsbot.briefing import (
     REBRIEF_BLOCK_DAYS,
     SECTIONS_BY_KEY,
+    card_text,
     compose,
     is_due,
     post_briefing,
@@ -165,8 +166,12 @@ async def test_posts_one_forum_post_per_section(store: Store) -> None:
     }
 
     starter_id = threads(fake)["🔥 Hot in Vietnam · 1 stories · Tue 22/09/2026"]
-    starter, story, summary = fake.in_thread(starter_id)
-    assert starter["content"].startswith(
+    card, header, story, summary = fake.in_thread(starter_id)
+    # The forum list previews a post's first message, and the post lives for good, so that
+    # message describes the post rather than its first day. A masked link shows there as text.
+    assert card["content"] == card_text(SECTIONS_BY_KEY["hot-vn"])
+    assert "22/09" not in card["content"] and "](" not in card["content"]
+    assert header["content"].startswith(
         f"**🔥 Hot in Vietnam · Tuesday 22/09/2026**\n"
         f"1 stories from the 24 hours up to <t:{int(NOW.timestamp())}:t>."
     )
@@ -179,8 +184,27 @@ async def test_posts_one_forum_post_per_section(store: Store) -> None:
     assert f"https://discord.com/channels/{GUILD_ID}/{starter_id}/{story_id}" in summary_text
     # Headline brackets and markdown cannot break the links.
     assert "[(gold-record) \\*headline\\*" in summary_text
-    # The intro now links down to the list.
-    assert "Jump to the list" in fake.messages[starter_id]["content"]
+    # The day's header now links down to the list.
+    header_id = next(i for i, m in fake.messages.items() if m is header)
+    assert "Jump to the list" in fake.messages[header_id]["content"]
+
+
+async def test_a_post_from_before_the_card_gets_one(store: Store) -> None:
+    # Production, 2026-12-08: the forum list still previewed 23/09's header and its raw link.
+    seed(store)
+    fake = FakeDiscord()
+    http, bot = fake.bot()
+    async with http:
+        old = await bot.start_post(
+            BRIEFING_CHANNEL,
+            name="🔥 Hot in Vietnam · 1 stories · Wed 23/09/2026",
+            content="**🔥 Hot in Vietnam · Wednesday 23/09/2026**\n📋 [Jump to the list](x)",
+        )
+        store.set_section_thread("hot-vn", old.channel_id, NOW)
+        await post_briefing(store, bot, BRIEFING_CHANNEL, list(SOURCES.values()), NOW)
+
+    assert fake.messages[old.channel_id]["content"] == card_text(SECTIONS_BY_KEY["hot-vn"])
+    assert fake.threads[old.channel_id] == "🔥 Hot in Vietnam · 1 stories · Tue 22/09/2026"
 
 
 async def test_second_run_the_same_day_posts_nothing(store: Store) -> None:
@@ -243,9 +267,9 @@ async def test_the_next_day_reuses_the_same_posts(store: Store) -> None:
         "🌏 Hot around the world · 1 stories · Wed 23/09/2026",
         "💻 Tech & science · 1 stories · Wed 23/09/2026",
     }
-    # Each thread now holds two days: header, story, list, header, story, list.
+    # Each thread now holds the card and two days of header, story and list.
     thread_id = next(iter(first))
-    assert len(fake.in_thread(thread_id)) == 6
+    assert len(fake.in_thread(thread_id)) == 7
 
 
 async def test_a_stale_title_does_not_sink_the_briefing(store: Store) -> None:

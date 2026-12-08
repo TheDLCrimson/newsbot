@@ -36,7 +36,15 @@ def test_story_embed_links_other_outlets_once() -> None:
     assert also.count("](") == 2  # VnExpress once, Dân Trí once
     assert "tuoitre" not in also
     assert embed["timestamp"].endswith("Z")
-    assert "🇻🇳 VN" in embed["footer"]["text"]
+    # Discord on Windows cannot draw a flag in a footer, so 🇸🇦 showed as "sa SA".
+    assert embed["footer"]["text"].split(" · ")[1:] == ["VN", "finance"]
+
+
+def test_footer_leaves_out_a_story_with_no_one_country() -> None:
+    lead = stored("s", "tuoitre", country="XX")
+    embed = story_embed(lead, [lead], SOURCES, 0x123456)
+
+    assert embed["footer"]["text"].split(" · ")[1:] == ["finance"]
 
 
 def test_summary_is_packed_within_discord_limits() -> None:

@@ -1,10 +1,12 @@
-"""The daily briefing: one forum post per section per day, so readers can follow only the
+"""The daily briefing: one standing forum post per section, so readers can follow only the
 categories they care about.
 
 Layout inside each post, top to bottom:
-  intro (the post's first message, later edited to link the list)
-  one message per story
-  the list: every line jumps to that story's message above
+  the card (the post's first message, the same every day)
+  then for each day:
+    a header, later edited to link the list
+    one message per story
+    the list: every line jumps to that story's message above
 """
 
 import logging
@@ -213,13 +215,14 @@ async def _post_section(
         # strand today's messages in a second post.
         standing = store.section_thread(section.key)
         if standing is None:
-            opened = await bot.start_post(channel_id, name=title, content=header)
-            thread_id, starter_id = opened.channel_id, opened.id
+            opened = await bot.start_post(channel_id, name=title, content=card_text(section))
+            thread_id = opened.channel_id
             store.set_section_thread(section.key, thread_id, now)
         else:
             thread_id = standing
-            starter_id = (await bot.send(thread_id, content=header)).id
             await _retitle(bot, thread_id, title)
+            await _refresh_card(bot, thread_id, section)
+        starter_id = (await bot.send(thread_id, content=header)).id
         post = BriefingPost(section.key, thread_id, starter_id)
         store.set_briefing_thread(briefing.day, section.key, thread_id, starter_id)
 
@@ -270,6 +273,21 @@ async def _retitle(bot: Bot, thread_id: str, title: str) -> None:
         await bot.rename_post(thread_id, title)
     except DiscordError as exc:
         log.warning("could not retitle %s: %s", thread_id, exc)
+
+
+def card_text(section: Section) -> str:
+    """A standing post's first message, which the forum list shows under its title. The post
+    lasts for good, so this describes it rather than one day, and holds no masked link: the
+    list shows those as raw text."""
+    return f"**{section.title}**\nA new briefing every morning. The newest is at the bottom."
+
+
+async def _refresh_card(bot: Bot, thread_id: str, section: Section) -> None:
+    """Best effort, like the title. A forum post's first message shares the thread's id."""
+    try:
+        await bot.edit(thread_id, thread_id, content=card_text(section))
+    except DiscordError as exc:
+        log.warning("could not refresh the card of %s: %s", thread_id, exc)
 
 
 def _intro(section: Section, items: list[BriefingItem], now: datetime) -> str:

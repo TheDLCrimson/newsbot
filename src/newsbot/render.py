@@ -66,14 +66,14 @@ def story_embed(
 
     country = lead.tag.country if lead.tag else "XX"
     category = lead.tag.category if lead.tag else ""
+    # No flag here: Discord on Windows draws a flag in a footer as its two letters.
+    footer = [_source_name(lead, sources), country if flag(country) != "🌐" else "", category]
     embed: dict[str, Any] = {
         "title": truncate(lead.article.title, EMBED_TITLE_CHARS),
         "url": lead.article.url,
         "description": truncate(description, EMBED_DESCRIPTION_CHARS),
         "color": color,
-        "footer": {
-            "text": f"{_source_name(lead, sources)} · {flag(country)} {country} · {category}"
-        },
+        "footer": {"text": " · ".join(part for part in footer if part)},
         "timestamp": to_db(lead.article.published_at),
     }
     # Discord rejects the whole message over one malformed image URL, so check them here
